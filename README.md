@@ -30,7 +30,7 @@ Le paramètre `for` indique combien de temps une condition doit rester vraie ava
 
 **Preuve — Afficher la règle d'alerte et Montrer l'alerte dans Prometheus**
 
-![Preuve 1](4.jpeg "Code")
+![Preuve 1](4.png "Code")
 
 ![Preuve 2](5.jpeg "Afficher la règle d'alerte")
 

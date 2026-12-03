@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions théoriques (Q1–Q4) — Réponses et preuves</title>
+<meta name="description" content="Rapport technique : idempotence Ansible, alertes Prometheus, MTTD et budget d'erreur SLO.">
+<style>
+  /* ============================================================
+     VARIABLES
+     ============================================================ */
+  :root {
+    --paper:        #f4f3ef;
+    --surface:      #ffffff;
+    --ink:          #1b1b1b;
+    --ink-soft:     #4d4d4d;
+    --ink-faint:    #767676;
+    --rule:         #dcd8d0;
+    --rule-strong:  #c4bfb5;
+    --accent:       #7a1f2b;
+    --accent-soft:  #f5eceb;
+    --note-bg:      #fdf6e3;
+    --note-border:  #d9b45a;
+    --radius:       6px;
+    --shadow:       0 1px 2px rgba(0,0,0,.05), 0 14px 44px rgba(0,0,0,.07);
+    --serif:        Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+    --sans:         -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono:         "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+
+  /* ============================================================
+     BASE
+     ============================================================ */
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    padding: clamp(1rem, 4vw, 3rem) clamp(.75rem, 3vw, 2rem);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.72;
+    text-rendering: optimizeLegibility;
+  }
+
+  .page {
+    max-width: 940px;
+    margin: 0 auto;
+    background: var(--surface);
+    padding: clamp(1.5rem, 5vw, 4rem);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  p { margin: 0 0 1rem; }
+
+  a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(122, 31, 43, .35);
+    transition: border-color .2s ease, color .2s ease;
+  }
+  a:hover, a:focus-visible {
+    color: #56151e;
+    border-bottom-color: #56151e;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: .88em;
+    background: #f3f2ef;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: .08em .38em;
+    color: #33302b;
+    white-space: nowrap;
+  }
+
+  /* ============================================================
+     EN-TÊTE DU DOCUMENT
+     ============================================================ */
+  .page-header {
+    border-bottom: 3px double var(--rule-strong);
+    padding-bottom: clamp(1.25rem, 3vw, 2rem);
+    margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
+  }
+
+  .eyebrow {
+    font-family: var(--sans);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 .7rem;
+  }
+
+  .page-header h1 {
+    font-size: clamp(1.6rem, 5vw, 2.45rem);
+    line-height: 1.18;
+    font-weight: 700;
+    letter-spacing: -.015em;
+    margin: 0 0 .4rem;
+  }
+
+  .subtitle {
+    font-style: italic;
+    font-size: clamp(1rem, 2.4vw, 1.2rem);
+    color: var(--ink-soft);
+    margin: 0 0 1rem;
+  }
+
+  .meta {
+    font-family: var(--sans);
+    font-size: .78rem;
+    letter-spacing: .05em;
+    color: var(--ink-faint);
+    margin: 0;
+  }
+
+  /* ============================================================
+     TABLE DES MATIÈRES
+     ============================================================ */
+  .toc {
+    background: #faf9f6;
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.35rem;
+    margin-bottom: clamp(1.75rem, 4vw, 2.75rem);
+  }
+
+  .toc h2 {
+    font-family: var(--sans);
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0 0 .7rem;
+  }
+
+  .toc ol {
+    margin: 0;
+    padding-left: 1.35rem;
+    font-size: .95rem;
+  }
+
+  .toc li { margin-bottom: .3rem; }
+  .toc li:last-child { margin-bottom: 0; }
+  .toc a { border-bottom: none; }
+  .toc a:hover { text-decoration: underline; }
+
+  /* ============================================================
+     SECTIONS / QUESTIONS
+     ============================================================ */
+  .question {
+    padding-top: clamp(1.25rem, 3vw, 2rem);
+    margin-bottom: clamp(1.75rem, 4vw, 2.75rem);
+    border-top: 1px solid var(--rule);
+    scroll-margin-top: 1.5rem;
+  }
+  .question:first-of-type { border-top: none; padding-top: 0; }
+
+  .question-header {
+    display: flex;
+    align-items: baseline;
+    gap: .75rem;
+    margin-bottom: 1.1rem;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    flex: 0 0 auto;
+    display: inline-block;
+    font-family: var(--sans);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    color: #fff;
+    background: var(--accent);
+    border-radius: 3px;
+    padding: .22rem .55rem;
+    position: relative;
+    top: -.12em;
+  }
+
+  .question h2 {
+    flex: 1 1 auto;
+    font-size: clamp(1.15rem, 3vw, 1.5rem);
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    margin: 0;
+    min-width: 0;
+  }
+
+  /* --- Sous-titres internes (Question / Réponse / Preuves) --- */
+  .label {
+    font-family: var(--sans);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 .55rem;
+  }
+
+  /* --- Encadré « Question » --- */
+  .prompt {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.4rem;
+  }
+
+  .prompt p {
+    margin: 0;
+    font-style: italic;
+    color: #40282b;
+    font-size: 1rem;
+  }
+
+  .answer { margin-bottom: 1.6rem; }
+  .answer p:last-child { margin-bottom: 0; }
+
+  /* --- Listes --- */
+  .answer ul {
+    margin: 0 0 1rem;
+    padding-left: 1.4rem;
+  }
+  .answer li {
+    margin-bottom: .45rem;
+    padding-left: .15rem;
+  }
+  .answer li::marker { color: var(--accent); }
+  .answer ul:last-child { margin-bottom: 0; }
+
+  /* --- Encadré de formule / résultat --- */
+  .formula {
+    background: #faf9f6;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin: 0 0 1.2rem;
+    text-align: center;
+    font-size: 1.02rem;
+  }
+  .formula .expr {
+    font-family: var(--mono);
+    font-size: .92rem;
+    color: #33302b;
+    display: block;
+    margin-bottom: .35rem;
+  }
+  .formula .result {
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  /* --- Encadré d'avertissement --- */
+  .note {
+    background: var(--note-bg);
+    border: 1px solid var(--note-border);
+    border-left: 4px solid var(--note-border);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    padding: .9rem 1.2rem;
+    margin: 0 0 1.2rem;
+    font-size: .95rem;
+  }
+  .note strong { color: #7a5a10; }
+  .note p:last-child { margin-bottom: 0; }
+
+  /* --- Tableau --- */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 0 0 1.4rem;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .93rem;
+    min-width: 420px;
+  }
+
+  caption {
+    caption-side: bottom;
+    font-family: var(--sans);
+    font-size: .78rem;
+    color: var(--ink-faint);
+    padding-top: .55rem;
+    text-align: left;
+  }
+
+  thead th {
+    font-family: var(--sans);
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    text-align: left;
+    background: #f6f5f1;
+    border-bottom: 2px solid var(--rule-strong);
+    padding: .6rem .85rem;
+  }
+
+  tbody td {
+    border-bottom: 1px solid var(--rule);
+    padding: .6rem .85rem;
+    vertical-align: top;
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+  tbody td:first-child { font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+
+  /* ============================================================
+     FIGURES / PREUVES
+     ============================================================ */
+  .evidence { margin-top: .25rem; }
+
+  .evidence-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1.1rem;
+    margin: 0;
+  }
+
+  figure {
+    margin: 0;
+    background: #fbfaf8;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: .6rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 3px;
+    background: #efeeea;
+    color: var(--ink-faint);
+    font-family: var(--sans);
+    font-size: .8rem;
+  }
+
+  figcaption {
+    font-family: var(--sans);
+    font-size: .78rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    padding: .6rem .35rem .2rem;
+  }
+
+  figcaption .fig-label {
+    display: inline-block;
+    font-weight: 700;
+    font-size: .68rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-right: .35rem;
+  }
+
+  figcaption .fig-title { font-weight: 600; color: var(--ink); }
+  figcaption .fig-desc { display: block; color: var(--ink-faint); font-style: italic; }
+
+  /* ============================================================
+     PIED DE PAGE
+     ============================================================ */
+  .page-footer {
+    margin-top: clamp(2rem, 5vw, 3rem);
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--rule);
+    font-family: var(--sans);
+    font-size: .76rem;
+    letter-spacing: .04em;
+    color: var(--ink-faint);
+    text-align: center;
+  }
+  .page-footer p { margin: 0; }
+
+  /* ============================================================
+     RESPONSIVE
+     ============================================================ */
+  @media (max-width: 600px) {
+    body { font-size: 16px; line-height: 1.65; }
+    .page { border-radius: 0; }
+    .question-header { gap: .55rem; }
+    .prompt { padding: .85rem 1rem; }
+    .evidence-grid { grid-template-columns: 1fr; gap: .9rem; }
+    table { min-width: 340px; }
+    tbody td:first-child { white-space: normal; }
+  }
+
+  @media (max-width: 380px) {
+    .badge { display: none; }
+  }
+
+  /* ============================================================
+     IMPRESSION
+     ============================================================ */
+  @media print {
+    body {
+      background: #fff;
+      padding: 0;
+      font-size: 11pt;
+      line-height: 1.5;
+    }
+    .page {
+      box-shadow: none;
+      border-radius: 0;
+      max-width: none;
+      padding: 0;
+    }
+    .toc { background: #fff; }
+    .question, figure, .formula, .note, table { break-inside: avoid; }
+    a { color: var(--ink); border-bottom: none; }
+    .evidence-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* Accessibilité : réduction des animations */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- ================= EN-TÊTE ================= -->
+  <header class="page-header">
+    <p class="eyebrow">Rapport technique</p>
+    <h1>Questions théoriques (Q1–Q4)</h1>
+    <p class="subtitle">Réponses et preuves</p>
+    <p class="meta">Supervision &amp; automatisation — Ansible · Prometheus · SLO</p>
+  </header>
+
+  <!-- ================= SOMMAIRE ================= -->
+  <nav class="toc" aria-label="Table des matières">
+    <h2>Table des matières</h2>
+    <ol>
+      <li><a href="#q1">L’idempotence avec Ansible</a></li>
+      <li><a href="#q2">Les alertes Prometheus et le paramètre <code>for</code></a></li>
+      <li><a href="#q3">Le MTTD (<span lang="en">Mean Time To Detect</span>)</a></li>
+      <li><a href="#q4">SLO, budget d’erreur et résilience</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <!-- ============================================================
+         Q1
+         ============================================================ -->
+    <article class="question" id="q1">
+
+      <header class="question-header">
+        <span class="badge">Q1</span>
+        <h2>L’idempotence avec Ansible</h2>
+      </header>
+
+      <div class="prompt">
+        <p class="label">Question</p>
+        <p>Comment Ansible garantit-il l’idempotence ? Donnez un exemple de tâche non idempotente et expliquez pourquoi elle pose problème.</p>
+      </div>
+
+      <div class="answer">
+        <p class="label">Réponse</p>
+        <p>L’idempotence signifie qu’on peut exécuter plusieurs fois le même <em>playbook</em> sans refaire inutilement les mêmes modifications.</p>
+        <p>Ansible utilise des modules qui vérifient d’abord l’état du système avant d’effectuer une action.</p>
+      </div>
+
+      <div class="evidence">
+        <p class="label">Preuves</p>
+        <div class="evidence-grid">
+
+          <figure>
+            <img src="2.jpeg" alt="Première exécution du playbook Ansible : les tâches sont appliquées et le récapitulatif indique des changements (changed)." loading="lazy">
+            <figcaption>
+              <span class="fig-label">Figure 1</span>
+              <span class="fig-title">Première exécution</span>
+              <span class="fig-desc">Le playbook applique les changements sur le système cible.</span>
+            </figcaption>
+          </figure>
+
+          <figure>
+            <img src="3.jpeg" alt="Deuxième exécution du même playbook Ansible : le récapitulatif indique zéro changement (changed=0), preuve de l’idempotence." loading="lazy">
+            <figcaption>
+              <span class="fig-label">Figure 2</span>
+              <span class="fig-title">Deuxième exécution</span>
+              <span class="fig-desc">Aucun changement appliqué : le système est déjà dans l’état désiré.</span>
+            </figcaption>
+          </figure>
+
+        </div>
+      </div>
+
+    </article>
+
+    <!-- ============================================================
+         Q2
+         ============================================================ -->
+    <article class="question" id="q2">
+
+      <header class="question-header">
+        <span class="badge">Q2</span>
+        <h2>Les alertes Prometheus et le paramètre <code>for</code></h2>
+      </header>
+
+      <div class="prompt">
+        <p class="label">Question</p>
+        <p>Quel est le rôle du paramètre <code>for</code> dans une règle d’alerte Prometheus ? Quelle est la différence entre <span lang="en">Pending</span> et <span lang="en">Firing</span> ?</p>
+      </div>
+
+      <div class="answer">
+        <p class="label">Réponse</p>
+        <p>Le paramètre <code>for</code> indique combien de temps une condition doit rester vraie avant que l’alerte soit déclenchée.</p>
+      </div>
+
+      <div class="evidence">
+        <p class="label">Preuves</p>
+        <div class="evidence-grid">
+
+          <figure>
+            <img src="4.png" alt="Code de la règle d’alerte Prometheus avec le paramètre for." loading="lazy">
+            <figcaption>
+              <span class="fig-label">Figure 3</span>
+              <span class="fig-title">Afficher la règle d’alerte</span>
+              <span class="fig-desc">Définition de la règle dans le fichier de configuration Prometheus.</span>
+            </figcaption>
+          </figure>
+
+          <figure>
+            <img src="5.jpeg" alt="Interface Prometheus affichant l’état de l’alerte (Pending puis Firing)." loading="lazy">
+            <figcaption>
+              <span class="fig-label">Figure 4</span>
+              <span class="fig-title">Montrer l’alerte dans Prometheus</span>
+              <span class="fig-desc">Suivi de l’état de l’alerte dans l’interface web.</span>
+            </figcaption>
+          </figure>
+
+        </div>
+      </div>
+
+    </article>
+
+    <!-- ============================================================
+         Q3
+         ============================================================ -->
+    <article class="question" id="q3">
+
+      <header class="question-header">
+        <span class="badge">Q3</span>
+        <h2>Le MTTD (<span lang="en">Mean Time To Detect</span>)</h2>
+      </header>
+
+      <div class="prompt">
+        <p class="label">Question</p>
+        <p>Définissez le MTTD et expliquez comment le réduire avec Prometheus.</p>
+      </div>
+
+      <div class="answer">
+        <p class="label">Réponse</p>
+        <p>Le MTTD signifie <em lang="en">Mean Time To Detect</em>, c’est-à-dire le temps moyen nécessaire pour détecter un problème. Il représente le temps entre le début d’un incident et le moment où le système de surveillance le détecte.</p>
+
+        <p>Pour réduire le MTTD, on peut :</p>
+        <ul>
+          <li>Réduire le <code>scrape_interval</code> de Prometheus.</li>
+          <li>Réduire le <code>evaluation_interval</code>.</li>
+          <li>Adapter le paramètre <code>for</code> pour les alertes importantes.</li>
+          <li>Vérifier que les <em>exporters</em> fonctionnent correctement.</li>
+        </ul>
+
+        <div class="note">
+          <p><strong>Attention :</strong> des intervalles trop courts peuvent augmenter la charge du système et provoquer trop d’alertes.</p>
+        </div>
+      </div>
+
+      <div class="evidence">
+        <p class="label">Preuves</p>
+        <div class="evidence-grid">
+
+          <figure>
+            <img src="6.jpeg" alt="Journal ou horodatage enregistrant l’heure exacte du début de l’incident." loading="lazy">
+            <figcaption>
+              <span class="fig-label">Figure 5</span>
+              <span class="fig-title">Enregistrer l’heure de l’incident</span>
+              <span class="fig-desc">Horodatage du début de l’incident (T<sub>0</sub>).</span>
+            </figcaption>
+          </figure>
+
+          <figure>
+            <img src="7.jpeg" alt="Journal ou horodatage enregistrant l’heure de détection de l’incident par la supervision." loading="lazy">
+            <figcaption>
+              <span class="fig-label">Figure 6</span>
+              <span class="fig-title">Enregistrer l’heure de détection</span>
+              <span class="fig-desc">Horodatage de la détection (T<sub>1</sub>) ; MTTD = T<sub>1</sub> − T<sub>0</sub>.</span>
+            </figcaption>
+          </figure>
+
+        </div>
+      </div>
+
+    </article>
+
+    <!-- ============================================================
+         Q4
+         ============================================================ -->
+    <article class="question" id="q4">
+
+      <header class="question-header">
+        <span class="badge">Q4</span>
+        <h2>SLO, budget d’erreur et résilience</h2>
+      </header>
+
+      <div class="prompt">
+        <p class="label">Question</p>
+        <p>Si le SLO est de 99,9 % de disponibilité, calculez le budget d’erreur pour un mois de 30 jours. Si <code>web1</code> et <code>web2</code> tombent en panne en même temps pendant cinq minutes, expliquez l’impact.</p>
+      </div>
+
+      <div class="answer">
+        <p class="label">Réponse</p>
+        <p>Un SLO de 99,9 % signifie que le service doit être disponible 99,9 % du temps.</p>
+
+        <div class="formula">
+          <span class="expr">Budget d’erreur = (100 % − 99,9 %) × 30 j × 24 h × 60 min = 0,1 % × 43 200 min</span>
+          <span class="result">Budget d’erreur = 43,2 minutes</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption>Tableau 1 — Calcul du budget d’erreur mensuel.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Élément</th>
+                <th scope="col">Valeur</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>SLO de disponibilité</td>
+                <td>99,9 %</td>
+              </tr>
+              <tr>
+                <td>Durée de la période</td>
+                <td>30 jours = 43 200 minutes</td>
+              </tr>
+              <tr>
+                <td>Indisponibilité autorisée</td>
+                <td>0,1 % du temps</td>
+              </tr>
+              <tr>
+                <td>Budget d’erreur</td>
+                <td><strong>43,2 minutes</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Si <code>web1</code> et <code>web2</code> tombent en panne pendant cinq minutes :</p>
+        <ul>
+          <li>Si <code>web3</code> et <code>web4</code> fonctionnent encore, le <em>load balancer</em> peut continuer à envoyer les requêtes vers ces deux serveurs.</li>
+          <li>Si tous les serveurs web sont en panne, les utilisateurs ne peuvent plus accéder au service pendant cinq minutes.</li>
+        </ul>
+      </div>
+
+      <div class="evidence">
+        <p class="label">Preuve</p>
+        <div class="evidence-grid">
+
+          <figure>
+            <img src="8.jpeg" alt="Arrêt des conteneurs web1 et web2 puis test du load balancer montrant que le service reste disponible." loading="lazy">
+            <figcaption>
+              <span class="fig-label">Figure 7</span>
+              <span class="fig-title">Arrêter <code>web1</code> et <code>web2</code> et tester le load balancer</span>
+              <span class="fig-desc">Vérification de la résilience : le service reste joignable via les nœuds restants.</span>
+            </figcaption>
+          </figure>
+
+        </div>
+      </div>
+
+    </article>
+
+  </main>
+
+  <!-- ================= PIED DE PAGE ================= -->
+  <footer class="page-footer">
+    <p>Rapport technique — Questions théoriques Q1 à Q4</p>
+  </footer>
+
+</div>
+
+</body>
+</html>

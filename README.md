@@ -14,11 +14,11 @@ Ansible utilise des modules qui vérifient d'abord l'état du système avant d'e
 
 **Preuve 1 — Première exécution**
 
-![Preuve 1](2.png "Première exécution")
+![Preuve 1](2.jpeg "Première exécution")
 
 **Preuve 2 — Deuxième exécution**
 
-![Preuve 2](3.png "Deuxième exécution")
+![Preuve 2](3.jpeg "Deuxième exécution")
 
 ## **Q2 — Les alertes Prometheus et le paramètre&#x20;**`for`
 
@@ -30,9 +30,9 @@ Le paramètre `for` indique combien de temps une condition doit rester vraie ava
 
 **Preuve — Afficher la règle d'alerte et Montrer l'alerte dans Prometheus**
 
-![Preuve 1](4.png "Code")
+![Preuve 1](4.jpeg "Code")
 
-![Preuve 2](5.png "Afficher la règle d'alerte")
+![Preuve 2](5.jpeg "Afficher la règle d'alerte")
 
 ## **Q3 — Le MTTD (Mean Time To Detect)**
 
@@ -55,11 +55,11 @@ Attention : des intervalles trop courts peuvent augmenter la charge du système 
 
 **Preuve 1 — Enregistrer l'heure de l'incident**
 
-![Preuve 1](6.png "Enregistrer l'heure de l'incident")
+![Preuve 1](6.jpeg "Enregistrer l'heure de l'incident")
 
 **Preuve 2 — Enregistrer l'heure de détection**
 
-![Preuve 2](7.png "Enregistrer l'heure de détection")
+![Preuve 2](7.jpeg "Enregistrer l'heure de détection")
 
 ## **Q4 — SLO, budget d'erreur et résilience**
 
@@ -78,4 +78,4 @@ Si `web1` et `web2` tombent en panne pendant cinq minutes :
 
 **Preuve — Arrêter web1 et web2 et Tester le load balancer**
 
-![Preuve](8.png "Arrêter web1 et web2 et Tester le load balancer")
+![Preuve](8.jpeg "Arrêter web1 et web2 et Tester le load balancer")
